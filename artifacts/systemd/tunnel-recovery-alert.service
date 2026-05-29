@@ -1,0 +1,15 @@
+[Unit]
+Description=IPsec Tunnel Recovery Robocall Alert
+After=network.target strongswan-starter.service
+Wants=strongswan-starter.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/venv/bin/python /usr/local/bin/tunnel-recovery-alert.py
+Restart=always
+RestartSec=60
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

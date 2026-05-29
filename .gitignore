@@ -6,3 +6,8 @@ dist/
 .env.local
 .playwright-mcp/
 dashboard-*.png
+
+# Never commit real secrets — only the *.example / redacted copies are tracked
+artifacts/bin/.env
+artifacts/config/ipsec.secrets
+artifacts/config/config.local.yaml

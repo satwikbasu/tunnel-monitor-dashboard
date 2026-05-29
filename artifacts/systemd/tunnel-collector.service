@@ -1,0 +1,15 @@
+[Unit]
+Description=Tunnel Liveness Collector (data-plane probe + control-plane state)
+After=network.target strongswan.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/venv/bin/python3 /usr/local/bin/tunnel-collector.py
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

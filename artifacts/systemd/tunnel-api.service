@@ -1,0 +1,17 @@
+[Unit]
+Description=Tunnel Monitor REST API (v2, FastAPI/uvicorn)
+After=network.target tunnel-collector.service
+Wants=tunnel-collector.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/usr/local/bin
+ExecStart=/usr/local/bin/venv/bin/uvicorn tunnel_api_v2:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

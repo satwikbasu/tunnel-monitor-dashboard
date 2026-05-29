@@ -1,0 +1,42 @@
+tunnel:
+  connection_name: codezin-to-altius
+  local_ip: 159.69.177.239
+  peer_ip: 122.186.26.42
+  health_check_host: services.altiusinfra.com
+  health_check_port: 443
+  psk: "<REDACTED>"   # real value lives only in /etc/tunnel-monitor/config.yaml on the host
+
+remediation:
+  actions:
+
+    - name: reload ipsec config
+      command: ipsec reload
+      wait_after: 5
+
+    - name: restart tunnel connection
+      command: ipsec down codezin-to-altius && sleep 3 && ipsec up codezin-to-altius
+      wait_after: 10
+
+    - name: purge stale states and reconnect
+      command: ipsec purgeike && sleep 3 && ipsec up codezin-to-altius
+      wait_after: 15
+
+    - name: EMERGENCY restart via systemd
+      command: systemctl restart strongswan-starter
+      wait_after: 30
+
+validation:
+  enabled: true
+
+  required_files:
+    - /etc/ipsec.conf
+    - /etc/ipsec.secrets
+    - /usr/sbin/ipsec
+
+  file_checks:
+    - file: /etc/ipsec.conf
+      contains:
+        - "conn codezin-to-altius"
+        - "left=159.69.177.239"
+        - "right=122.186.26.42"
+        - "ike=aes256-sha2_256-modp2048"

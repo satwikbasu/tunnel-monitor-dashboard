@@ -1,0 +1,14 @@
+[Unit]
+Description=IPsec Tunnel Monitor
+After=network.target ipsec.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/venv/bin/python3 /usr/local/bin/tunnel-monitor.py
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tunnel-monitor
+
+[Install]
+WantedBy=multi-user.target
+
