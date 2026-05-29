@@ -1,6 +1,13 @@
 import { Clock, Activity } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useHealthcheck, useStatusParsed } from "../../lib/queries";
+import { presentTunnelState } from "../../lib/tunnelState";
+
+const TONE_STYLES = {
+  up: { badge: "bg-[#4caf50]/20 text-[#4caf50]", dot: "bg-[#4caf50]" },
+  warn: { badge: "bg-[#ff9800]/20 text-[#ff9800]", dot: "bg-[#ff9800]" },
+  down: { badge: "bg-[#f44336]/20 text-[#f44336]", dot: "bg-[#f44336]" },
+} as const;
 
 export function Header() {
   const [time, setTime] = useState(new Date());
@@ -13,9 +20,9 @@ export function Header() {
   }, []);
 
   const apiConnected = health.isSuccess && health.data?.status === "healthy";
-  const tunnelUp = status.data?.sa_up ? status.data.sa_up > 0 : false;
-  // While the status query is still loading for the first time, treat as down to avoid flashing UP.
-  const tunnelStatus: "up" | "down" = tunnelUp ? "up" : "down";
+  // Single source of truth: the data-plane probe (derived_state), not sa_up.
+  const tunnel = presentTunnelState(status.data);
+  const tone = TONE_STYLES[tunnel.tone];
 
   return (
     <header className="h-16 bg-[#252932] border-b border-[#1a1d23] flex items-center justify-between px-6">
@@ -26,18 +33,15 @@ export function Header() {
 
       <div className="flex items-center gap-3">
         <div
-          className={`px-6 py-2 rounded-lg font-semibold text-lg flex items-center gap-2 ${
-            tunnelStatus === "up"
-              ? "bg-[#4caf50]/20 text-[#4caf50]"
-              : "bg-[#f44336]/20 text-[#f44336]"
-          }`}
+          className={`px-6 py-2 rounded-lg font-semibold text-lg flex items-center gap-2 ${tone.badge}`}
+          title={tunnel.detail}
         >
           <div
-            className={`w-3 h-3 rounded-full ${
-              tunnelStatus === "up" ? "bg-[#4caf50]" : "bg-[#f44336]"
-            } ${tunnelStatus === "down" ? "animate-pulse" : ""}`}
+            className={`w-3 h-3 rounded-full ${tone.dot} ${
+              tunnel.tone !== "up" ? "animate-pulse" : ""
+            }`}
           />
-          {tunnelStatus === "up" ? "TUNNEL UP" : "TUNNEL DOWN"}
+          {tunnel.label}
         </div>
       </div>
 

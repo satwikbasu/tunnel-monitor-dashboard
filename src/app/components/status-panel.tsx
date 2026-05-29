@@ -1,7 +1,19 @@
-import { CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { CheckCircle2, XCircle, AlertCircle, AlertTriangle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useStatusParsed } from "../../lib/queries";
 import { formatBytes, formatDuration } from "../../lib/format";
+import { presentTunnelState } from "../../lib/tunnelState";
+
+const TONE_TEXT = {
+  up: "text-[#4caf50]",
+  warn: "text-[#ff9800]",
+  down: "text-[#f44336]",
+} as const;
+const TONE_BG = {
+  up: "bg-[#4caf50]/10 border border-[#4caf50]/30",
+  warn: "bg-[#ff9800]/10 border border-[#ff9800]/30",
+  down: "bg-[#f44336]/10 border border-[#f44336]/30",
+} as const;
 
 export function StatusPanel() {
   const { data, isLoading, isError, error, dataUpdatedAt } = useStatusParsed();
@@ -35,35 +47,36 @@ export function StatusPanel() {
     );
   }
 
-  const isUp = data.sa_up > 0;
+  // Single source of truth: data-plane probe (derived_state), not sa_up.
+  const tunnel = presentTunnelState(data);
+  const isUp = tunnel.healthy;
   const ikeState = data.ike_state ?? "UNKNOWN";
   const childState = data.child_state ?? "NONE";
   const establishedAt = data.established_at ? new Date(data.established_at) : null;
   const lastExecution = new Date(dataUpdatedAt);
+  const avail = data.availability_24h;
+  const StateIcon =
+    tunnel.tone === "up" ? CheckCircle2 : tunnel.tone === "warn" ? AlertTriangle : XCircle;
 
   return (
     <div className="bg-[#252932] rounded-lg p-6 shadow-lg hover:shadow-xl transition-shadow">
       <h2 className="text-xl font-semibold text-[#e8eaed] mb-4">Current Tunnel Status</h2>
 
-      <div
-        className={`flex items-center gap-3 p-4 rounded-lg mb-6 ${
-          isUp
-            ? "bg-[#4caf50]/10 border border-[#4caf50]/30"
-            : "bg-[#f44336]/10 border border-[#f44336]/30"
-        }`}
-      >
-        {isUp ? (
-          <CheckCircle2 className="w-8 h-8 text-[#4caf50]" />
-        ) : (
-          <XCircle className="w-8 h-8 text-[#f44336] animate-pulse" />
-        )}
-        <span
-          className={`text-lg font-semibold ${
-            isUp ? "text-[#4caf50]" : "text-[#f44336]"
+      <div className={`flex items-center gap-3 p-4 rounded-lg mb-6 ${TONE_BG[tunnel.tone]}`}>
+        <StateIcon
+          className={`w-8 h-8 ${TONE_TEXT[tunnel.tone]} ${
+            tunnel.tone !== "up" ? "animate-pulse" : ""
           }`}
-        >
-          {isUp ? `${ikeState} + ${childState}` : `DOWN (${ikeState})`}
-        </span>
+        />
+        <div className="flex flex-col">
+          <span className={`text-lg font-semibold ${TONE_TEXT[tunnel.tone]}`}>
+            {tunnel.detail}
+          </span>
+          <span className="text-xs text-[#9aa0a6]">
+            IKE {ikeState} · Child {childState}
+            {data.rtt_ms != null ? ` · probe ${data.rtt_ms} ms` : ""}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-6">
@@ -129,6 +142,40 @@ export function StatusPanel() {
           </div>
         )}
       </div>
+
+      {avail && avail.measured_seconds > 0 && (
+        <div className="mt-6 pt-4 border-t border-[#1a1d23]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-[#9aa0a6]">Last 24h reachability</span>
+            <span className="text-sm font-semibold text-[#e8eaed]">
+              {avail.uptime_pct != null ? `${avail.uptime_pct.toFixed(2)}%` : "—"}
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[#1a1d23] overflow-hidden">
+            <div
+              className="h-full bg-[#4caf50]"
+              style={{ width: `${avail.uptime_pct ?? 0}%` }}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4 mt-3">
+            <div className="bg-[#1a1d23] p-3 rounded-lg">
+              <div className="text-[#9aa0a6] text-xs mb-1">Uptime</div>
+              <div className="text-[#4caf50] font-semibold">
+                {formatDuration(avail.uptime_seconds)}
+              </div>
+            </div>
+            <div className="bg-[#1a1d23] p-3 rounded-lg">
+              <div className="text-[#9aa0a6] text-xs mb-1">Downtime</div>
+              <div className="text-[#f44336] font-semibold">
+                {formatDuration(avail.downtime_seconds)}
+              </div>
+            </div>
+          </div>
+          <div className="text-[#9aa0a6] text-xs mt-2">
+            measured over {formatDuration(avail.measured_seconds)} of data-plane probes
+          </div>
+        </div>
+      )}
     </div>
   );
 }

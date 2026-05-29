@@ -8,31 +8,46 @@ interface HistoryEntry {
   id: string;
   timestamp: Date;
   healthy: boolean;
+  derivedState: string;
   ikeState: string;
   childSaState: string;
-  trafficActive: boolean;
+  durationSeconds: number | null;
+  avgRttMs: number | null;
   problemCount: number;
   problems: string[];
 }
 
+const STATE_LABEL: Record<string, string> = {
+  OPERATIONAL: "Operational",
+  PEER_UNREACHABLE: "Peer unreachable",
+  CONNECTING: "Connecting",
+  DOWN: "Down",
+};
+
 function classify(e: HistoryExecution): HistoryEntry {
-  const ike = e.ike_state ?? "UNKNOWN";
-  const child = e.child_state ?? "NONE";
-  const healthy =
-    ike === "ESTABLISHED" && child === "INSTALLED" && (e.problems?.length ?? 0) === 0;
-  const trafficActive =
-    !!e.traffic &&
-    ((e.traffic.delta_in ?? 0) > 0 || (e.traffic.delta_out ?? 0) > 0);
+  // Single source of truth = data-plane derived_state from the collector.
+  const derived = e.derived_state ?? "DOWN";
+  const healthy = derived === "OPERATIONAL";
   return {
     id: e.timestamp,
     timestamp: new Date(e.timestamp),
     healthy,
-    ikeState: ike,
-    childSaState: child,
-    trafficActive,
+    derivedState: derived,
+    ikeState: e.ike_state ?? "UNKNOWN",
+    childSaState: e.child_state ?? "NONE",
+    durationSeconds: e.duration_seconds ?? null,
+    avgRttMs: e.avg_rtt_ms ?? null,
     problemCount: e.problems?.length ?? 0,
     problems: e.problems ?? [],
   };
+}
+
+function fmtDur(s: number | null): string {
+  if (s == null) return "";
+  const t = Math.round(s);
+  if (t >= 3600) return `${Math.floor(t / 3600)}h ${Math.floor((t % 3600) / 60)}m`;
+  if (t >= 60) return `${Math.floor(t / 60)}m ${t % 60}s`;
+  return `${t}s`;
 }
 
 export function HistoryPanel() {
@@ -63,12 +78,15 @@ export function HistoryPanel() {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-xl font-semibold text-[#e8eaed]">
-            24 Hour Execution History
+            24 Hour Reachability History
           </h2>
           {data && (
             <p className="text-xs text-[#9aa0a6] mt-1">
-              {data.total_executions} total executions • showing last{" "}
-              {historyData.length}
+              {data.total_executions} state change
+              {data.total_executions === 1 ? "" : "s"}
+              {data.availability_24h?.uptime_pct != null
+                ? ` • ${data.availability_24h.uptime_pct.toFixed(2)}% reachable`
+                : ""}
             </p>
           )}
         </div>
@@ -125,6 +143,9 @@ export function HistoryPanel() {
                   className={`absolute left-[-1.45rem] top-5 w-4 h-4 rounded-full border-2 ${
                     entry.healthy
                       ? "bg-[#4caf50] border-[#4caf50]"
+                      : entry.derivedState === "PEER_UNREACHABLE" ||
+                        entry.derivedState === "CONNECTING"
+                      ? "bg-[#ff9800] border-[#ff9800]"
                       : "bg-[#f44336] border-[#f44336]"
                   }`}
                 />
@@ -141,8 +162,11 @@ export function HistoryPanel() {
                         <XCircle className="w-4 h-4 text-[#f44336]" />
                       )}
                       <span className="text-[#e8eaed] text-sm">
-                        IKE: {entry.ikeState} | Child: {entry.childSaState} | Traffic:{" "}
-                        {entry.trafficActive ? "active" : "inactive"}
+                        {STATE_LABEL[entry.derivedState] ?? entry.derivedState}
+                        {entry.durationSeconds != null
+                          ? ` · ${fmtDur(entry.durationSeconds)}`
+                          : ""}
+                        {entry.avgRttMs != null ? ` · ${entry.avgRttMs} ms` : ""}
                       </span>
                     </div>
                     {entry.problemCount > 0 && (
@@ -160,19 +184,19 @@ export function HistoryPanel() {
                   <div className="text-xs space-y-1">
                     <div className="text-[#9aa0a6]">{entry.timestamp.toISOString()}</div>
                     <div className="text-[#e8eaed]">
-                      IKE State:{" "}
+                      State:{" "}
                       <span className={entry.healthy ? "text-[#4caf50]" : "text-[#f44336]"}>
-                        {entry.ikeState}
+                        {STATE_LABEL[entry.derivedState] ?? entry.derivedState}
                       </span>
                     </div>
                     <div className="text-[#e8eaed]">
-                      Child SA:{" "}
-                      <span className={entry.healthy ? "text-[#4caf50]" : "text-[#f44336]"}>
-                        {entry.childSaState}
-                      </span>
+                      Duration: {fmtDur(entry.durationSeconds) || "—"}
                     </div>
                     <div className="text-[#e8eaed]">
-                      Traffic: {entry.trafficActive ? "Active" : "Inactive"}
+                      Avg probe RTT: {entry.avgRttMs != null ? `${entry.avgRttMs} ms` : "—"}
+                    </div>
+                    <div className="text-[#9aa0a6]">
+                      IKE {entry.ikeState} · Child {entry.childSaState}
                     </div>
                     {entry.problems.length > 0 && (
                       <div className="text-[#f44336]">

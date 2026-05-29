@@ -13,6 +13,23 @@ export interface StatusResponse {
   timestamp: string;
 }
 
+// Authoritative tunnel state from the data-plane probe (collector). Header,
+// Status panel and timeline all render from this so they cannot disagree.
+export type DerivedState =
+  | "OPERATIONAL"
+  | "PEER_UNREACHABLE"
+  | "CONNECTING"
+  | "DOWN";
+
+export interface Availability {
+  window_hours: number;
+  uptime_seconds: number;
+  downtime_seconds: number;
+  measured_seconds: number;
+  uptime_pct: number | null;
+  sample_count: number;
+}
+
 export interface StatusParsedResponse {
   success: boolean;
   connection_name: string | null;
@@ -29,6 +46,13 @@ export interface StatusParsedResponse {
   raw: string;
   timestamp: string;
   error?: string;
+  // Added by the v2 (FastAPI) backend, sourced from the liveness collector.
+  derived_state: DerivedState | null;
+  reachable: boolean | null;
+  rtt_ms: number | null;
+  collector_ts?: string | null;
+  collector_available?: boolean;
+  availability_24h?: Availability;
 }
 
 export interface PingResponse {
@@ -65,12 +89,20 @@ export interface HistoryExecution {
   child_state?: string;
   traffic: HistoryTraffic | null;
   problems: string[];
+  // v2 collector-sourced segment fields
+  derived_state?: DerivedState;
+  reachable?: boolean;
+  duration_seconds?: number;
+  avg_rtt_ms?: number | null;
+  sample_count?: number;
 }
 
 export interface HistoryResponse {
   success: boolean;
   total_executions: number;
   time_range: string;
+  source?: string;
+  availability_24h?: Availability;
   executions: HistoryExecution[];
 }
 
