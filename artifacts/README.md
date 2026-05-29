@@ -21,6 +21,15 @@ Note: `bin/tunnel-recovery-alert.py` contains the on-call alert phone number in
 plaintext (`ALERT_PHONE_NUMBER`). It is committed verbatim as the real artifact —
 move it to config/env if this repo ever gains a shared remote.
 
+## Install
+
+`sudo ./install.sh` (run from `artifacts/`) deploys the whole v2 stack:
+venv + deps, scripts → `/usr/local/bin`, the `tunnel_api_v2.py` import symlink,
+log/db/web directories, systemd units, the nginx site, and a frontend build →
+`/var/www/ipsec-dashboard`. It is idempotent and **never clobbers** existing
+secret files (`.env`, `config.yaml`, `ipsec.secrets`, `ipsec.conf`) — those are
+installed from templates only when missing, then you fill in the real values.
+
 ## Inventory
 
 ### `bin/` → `/usr/local/bin/`
