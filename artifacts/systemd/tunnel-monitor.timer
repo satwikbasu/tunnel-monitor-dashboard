@@ -3,9 +3,9 @@ Description=IPsec Tunnel Monitor Timer
 Requires=tunnel-monitor.service
 
 [Timer]
-# Run every 20 minutes
+# Run every 5 minutes
 OnBootSec=1min
-OnUnitActiveSec=20min
+OnUnitActiveSec=5min
 AccuracySec=1s
 
 [Install]
